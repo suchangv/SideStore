@@ -1,0 +1,52 @@
+name: Build SideStore IPA (fix-20970)
+
+on:
+  push:
+    branches: [fix-20970]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build SideStore.ipa
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Verify SideSign patch
+        run: |
+          git -C Dependencies/SideSign log -1 --oneline
+          grep -n "X-Apple-Client-App-Name" Dependencies/SideSign/Sources/DeveloperPortal/Authentication.swift
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install tools
+        run: brew install ldid xcbeautify
+
+      - name: Build SideStore IPA
+        run: |
+          set -o pipefail
+          mkdir -p build/logs
+          NSUnbufferedIO=YES make -B build 2>&1 | tee build/logs/build.log | xcbeautify --renderer github-actions
+          make fakesign | tee -a build/logs/build.log
+          make ipa | tee -a build/logs/build.log
+          ls -lh SideStore.ipa
+
+      - name: Upload SideStore IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-fix20970
+          path: SideStore.ipa
+
+      - name: Upload Build Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: build/logs/build.log
