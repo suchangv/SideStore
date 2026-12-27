@@ -8,13 +8,22 @@ on:
 jobs:
   build:
     name: Build SideStore.ipa
-    runs-on: macos-26
+    runs-on: macos-15
 
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
           fetch-depth: 1
+
+      - name: Select Xcode 26.3
+        run: |
+          ls -d /Applications/Xcode*.app
+          if [ -d /Applications/Xcode_26.3.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Verify SideSign patch
         run: |
